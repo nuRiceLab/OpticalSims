@@ -41,7 +41,6 @@
 class G4Step;
 
 /// Sensitive detector to be attached to the GDML geometry
-using namespace std;
 
 
 class SensitiveDetector : public G4VSensitiveDetector

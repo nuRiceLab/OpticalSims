@@ -16,7 +16,7 @@
 
 #include "include/config.h"
 
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 #include "SEvt.hh"
 #include "G4CXOpticks.hh"
 #include "Opticks/OpticksHitHandler.hh"
@@ -36,7 +36,7 @@ EventAction::~EventAction()
 
 void EventAction::BeginOfEventAction(const G4Event* event)
 {
-    cout << "Begin event " << event->GetEventID() << endl;
+    G4cout << "Begin event " << event->GetEventID() << G4endl;
     startTime = std::chrono::high_resolution_clock::now();
 }
 
@@ -46,16 +46,16 @@ void EventAction::EndOfEventAction(const G4Event* event)
     //auto analysisManager = G4AnalysisManager::Instance();
 
 
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
     // Force Single Thread
     G4AutoLock lock(&opticks_mt);
-    OpticksHitHandler* hitHandler = OpticksHitHandler::getInstance();
+
 
     // Adding here the photon production
-    int numSPhotons = hitHandler->GetSphotons().size();
+    int numSPhotons = OHitHandler.GetSphotons().size();
 
     // Simulate the Primary photons in GPU
-    if (numSPhotons > 0) hitHandler->PrimPhotonBatcher(evtID);
+    if (numSPhotons > 0) OHitHandler.PrimPhotonBatcher(evtID);
 
     // Get event id and number of gensteps
     G4int ngenstep = SEvt::GetNumGenstepFromGenstep(0);
@@ -63,19 +63,19 @@ void EventAction::EndOfEventAction(const G4Event* event)
 
     if (ngenstep > 0)
     {
-        std::cout << "Number of GenStep: " << ngenstep << std::endl;
-        std::cout << "Number of Photons: " << SEvt::GetNumPhotonCollected(0) << std::endl;
-        hitHandler->Simulate(evtID);
+        G4cout << "Number of GenStep: " << ngenstep << G4endl;
+        G4cout << "Number of Photons: " << SEvt::GetNumPhotonCollected(0) << G4endl;
+        OHitHandler.Simulate(evtID);
     }
 #endif
     // Instance for AnalysisHelper
-    auto duration = chrono::high_resolution_clock::now() - startTime;
-    auto EventTime = chrono::duration_cast<chrono::duration<double>>(duration).count();
+    auto duration = std::chrono::high_resolution_clock::now() - startTime;
+    auto EventTime = std::chrono::duration_cast<std::chrono::duration<double>>(duration).count();
 
 
     // Save Opticks Hits
-#ifdef With_Opticks
-    hitHandler->SaveHits();
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
+    OHitHandler.SaveHits();
 #endif
 
 

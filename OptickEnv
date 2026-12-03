@@ -7,12 +7,38 @@ export RNG_OFFSET=0
 export SProf__WRITE=0
 export SEvt__SAVE_NOTHING=1
 ## Opticks settings
-export OPTICKS_MAX_PHOTON=200000000 # Max Amount of photons
-export OPTICKS_MAX_SLOT=$OPTICKS_MAX_PHOTON
+#export OPTICKS_MAX_PHOTON=200000000 # Max Amount of photons
+#export OPTICKS_MAX_SLOT=$OPTICKS_MAX_PHOTON
+if [[ -z "${OPTICKS_MAX_PHOTON:-}" ]]; then
+    if command -v nvidia-smi &> /dev/null; then
+
+        GPU_FREE=$(nvidia-smi --id=0 \
+            --query-gpu=memory.free \
+            --format=csv,noheader,nounits)
+
+        BYTES_PER_PHOTON=112
+        GPU_MEMORY_PERCENT=90
+
+        MAX_PHOTON=$((GPU_FREE * 1024 * 1024 * GPU_MEMORY_PERCENT * 98 / \
+                     (BYTES_PER_PHOTON * 10000)))
+
+        export OPTICKS_MAX_PHOTON=$MAX_PHOTON
+
+        echo "Available GPU memory: ${GPU_FREE} MiB"
+        echo "Estimated maximum photon capacity: ${OPTICKS_MAX_PHOTON}"
+
+    else
+        echo "Warning: nvidia-smi not found."
+	export OPTICKS_MAX_PHOTON=50000000
+    fi
+
+fi
+# Uncomment the environment variable below to force geometry translation instead of loading the cached geometry (in production builds).
+#export G4CXOpticks__ForceGeometryTranslation=1
 export OPTICKS_PROPAGATE_EPSILON=0.01
 export OPTICKS_PROPAGATE_EPSILON0=0
 export OPTICKS_MAX_BOUNCE=100
-export OPTICKS_INTEGRATION_MODE=3  # Running both GPU and CPU simulation
+export OPTICKS_INTEGRATION_MODE=1  # Running both GPU and CPU simulation
 export OPTICKS_EVENT_MODE=Minimal  # Hits or Minimal Prefered. Hits will create .npy files in /tmp/user/opticks/GEOM/NEXUS_CRAB/nexus/ALL
 export CUDA_VISIBLE_DEVICES=0
 export OPTICKS_START_INDEX=0
@@ -20,7 +46,7 @@ export OPTICKS_START_INDEX=0
 ### Opticks Detector Identification (Boundary Names for Identifying small number of detectors)
 ## Skipahead is used for offseting the random generator values so photons produce per event is not repeated
 if [ -z ${SKIPAHEAD+x} ]; then
-        echo " SKIPAHEAD is not set";
+        echo "SKIPAHEAD is not set";
         #echo "Setting SKIPAHEAD to 100k";
         SKIPAHEAD=$OPTICKS_MAX_PHOTON
         echo "Setting SKIPAHEAD to ${SKIPAHEAD}"
@@ -69,7 +95,7 @@ export OPTICKS_EVENT_SKIPAHEAD=$OPTICKS_MAX_PHOTON
 #export GBndLib=INFO
 #export ShimG4OpAbsorption=INFO
 #export G4CXOpticks__simulate_saveEvent=0
-export G4CXOpticks__setGeometry_saveGeometry=$HOME/.opticks/GEOM/$GEOM
+#export G4CXOpticks__setGeometry_saveGeometry=$HOME/.opticks/GEOM/$GEOM
 #export G4CXOpticks__saveGeometry_saveGGeo=0
 #export GGeo__postDirectTranslation_save=0
 ## For Loading geometry rather than translating 
@@ -78,7 +104,7 @@ export G4CXOpticks__setGeometry_saveGeometry=$HOME/.opticks/GEOM/$GEOM
 #export IDPath=$G4CXOpticks__setGeometry_saveGeometry
 #export PIDX=100
 #export CFBASE=$HOME/.opticks/GEOM/$GEOM
-echo "RNG_Offset -->$RNG_OFSEET"
+#echo "RNG_Offset -->$RNG_OFSEET"
 echo "RNG SEED  --> $RNG_SEED"
 echo "SKIPAHEAD--> $OPTICKS_EVENT_SKIPAHEAD"
 echo "MaxPhoton--> $OPTICKS_MAX_PHOTON"

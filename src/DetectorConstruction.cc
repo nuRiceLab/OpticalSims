@@ -50,18 +50,25 @@
 #include "G4PhysicalVolumeStore.hh"
 #include "G4OpticalSurface.hh"
 // Opticks Related headers
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 #include "Opticks/MySensorIdentifier.hh"
 #include "G4CXOpticks.hh"
 #include "U4SensorIdentifier.h"
+#include "Opticks/OpticksHitHandler.hh"
 #endif
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 DetectorConstruction::DetectorConstruction(const G4GDMLParser * parser)
  : G4VUserDetectorConstruction(),
-   fParser(parser)
-{}
+   fParser(parser),
+   fmsg(nullptr),
+   fVerbose(false)
+{
+    fmsg=new G4GenericMessenger(this,"/DetectorConstruction/","");
+    fmsg->DeclareProperty("verbose",fVerbose,"turn on / off verbose output");
+
+}
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
@@ -70,8 +77,10 @@ G4Material * DetectorConstruction::fGetMaterial(G4String name)
   G4Material * material = G4Material::GetMaterial(name);
   if (!material)
   {
-    G4cout << "Error: Material " << name << " not found!" << G4endl;
-    assert(false);
+      G4ExceptionDescription msg;
+      msg << "Material \"" << name << "\" not found!";
+      G4Exception("DetectorConstruction::fGetMaterial", "MissingMaterial", FatalException, msg);
+
   }
   return material;
 }
@@ -94,9 +103,8 @@ void DetectorConstruction::GetOpticalSurfaceFast() {
 
         fOpticalSurfaces.emplace(ops->GetName(), ops);
     }
-
-    G4cout << "Optical surfaces cache filled: " << fOpticalSurfaces.size()
-           << " surfaces loaded." << G4endl;
+    if (fVerbose)
+        G4cout << "Optical surfaces cache filled: " << fOpticalSurfaces.size()<< " surfaces loaded." << G4endl;
 }
 
 G4VPhysicalVolume* DetectorConstruction::Construct()
@@ -132,9 +140,8 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
                           "The specified surface is required but not defined.");
           }
           // Create Sking surface
-          G4cout<< "Attaching optical surface " << (*vit).value
-                 << " to volume " << ((*iter).first)->GetName()
-                 <<  G4endl << G4endl;
+          if (fVerbose)
+              G4cout<< "Attaching optical surface " << (*vit).value << " to volume " << ((*iter).first)->GetName() <<  G4endl << G4endl;
           G4String volName = ((*iter).first)->GetName();
           if (G4StrUtil::contains((*vit).value,"Border"))
           {
@@ -147,8 +154,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
                   G4String surfaceName = volName + "_BorderSurface";
                   new G4LogicalBorderSurface(surfaceName, phyv1, phyv2, surface);
 
-                  G4cout << "Attached BorderSurface for sensor: " << surfaceName
-                         << " (volName=" << volName << ")" << G4endl;
+                  if (fVerbose) G4cout << "Attached BorderSurface for sensor: " << surfaceName << " (volName=" << volName << ")" << G4endl;
               }
               else
               {
@@ -160,7 +166,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
                   // === SKIN SURFACE ===
                   G4String surfaceName = volName + "_SkinSurface";
                   new G4LogicalSkinSurface(surfaceName, (*iter).first, surface);
-                  G4cout << "Attached SkinSurface to volume: " << volName << G4endl;
+                  if (fVerbose) G4cout << "Attached SkinSurface to volume: " << volName << G4endl;
           }
 
           count++;
@@ -168,9 +174,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
       if (((*vit).type=="PD" or (*vit).type=="SensDet") and (*vit).value=="PhotonDetector")
       {
-        G4cout << "Attaching sensitive detector " << (*vit).value
-               << " to volume " << ((*iter).first)->GetName()
-               <<  G4endl << G4endl;
+        if (fVerbose) G4cout << "Attaching sensitive detector " << (*vit).value << " to volume " << ((*iter).first)->GetName() << G4endl;
 
 
             std::string_view name = std::string_view ((*iter).first->GetName().c_str(),(*iter).first->GetName().size());
@@ -208,8 +212,8 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   //G4cout<<"Detector construction sensor surface count " << count <<G4endl;
   fDetector=fParser->GetWorldVolume();
     // Pass the World Volume to Opticks
-  #ifdef With_Opticks
-      std::cout << "Setting up detector construction for Opticks" << std::endl;
+  #if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
+      if (fVerbose) std::cout << "Setting up detector construction for Opticks" << std::endl;
       MySensorIdentifier * OpticksSensor= new MySensorIdentifier(fDetectIds);
 
       G4CXOpticks::SetSensorIdentifier(OpticksSensor);

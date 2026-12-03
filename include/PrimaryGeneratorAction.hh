@@ -39,7 +39,7 @@
 #include "globals.hh"
 #include "AnalysisManagerHelper.hh"
 #include "include/config.h"
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 #include "sphoton.h"
 #include "OpticksPhoton.h"
 #include "SEvt.hh"
@@ -69,7 +69,7 @@ class PrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
     std::vector<G4double> linspace(G4double start, G4double end, G4int num,G4int factor);
    G4double EnergyToWavelength(G4double energy);
    G4double EnergySigmaToWavelengthSigma(G4double meanEnergy, G4double sigmaEnergy);
-   #ifdef With_Opticks
+   #if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
     void setPhotons(std::vector<sphoton> sphotons);
     void GenStorchPrimaries(unsigned long long N);
     void GenSphotonsPrimary(PrimaryPhoton &pht);
@@ -87,7 +87,8 @@ class PrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
     G4ThreeVector fPhotonAmount;
     G4bool fVerbose;
 
-    #ifdef With_Opticks
+    #if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
+
     std::vector<sphoton> sphotons;
 
     #endif

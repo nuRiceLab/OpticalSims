@@ -90,7 +90,7 @@
 #include "G4ScintillationOpticks.hh"
 #include "AnalysisManagerHelper.hh"
 #include "include/config.h"
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 #include "G4CXOpticks.hh"
 #include "SEvt.hh"
 #include "U4.hh"
@@ -358,16 +358,19 @@ G4VParticleChange* G4ScintillationOpticks::PostStepDoIt(const G4Track& aTrack,
 
         if(!scintIntegral)
             continue;
-    #ifdef With_Opticks
+    #if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
             if((SEventConfig::IntegrationMode()==1) || (SEventConfig::IntegrationMode()==3 && (numPhot>0) ) )
             {
                 anaHelper->AddOpticksScintPhotons(numPhot);
+                #if defined(With_Opticks) || defined(With_RiceOpticks)
                 U4::CollectGenstep_DsG4Scintillation_r4695(&aTrack, &aStep, numPhot, scnt, scintTime);
+                #elif defined(With_Simphony)
+                U4::CollectGenstep_Scintillation(&aTrack, &aStep, numPhot, scnt, scintTime);
+                #endif
                 int CollectedPhotons=SEvt::GetNumPhotonCollected(0);
                 int maxPhoton=SEventConfig::MaxPhoton();
                 auto run= G4RunManager::GetRunManager();
                 G4int eventID=run->GetCurrentEvent()->GetEventID();
-                OpticksHitHandler *handler=OpticksHitHandler::getInstance();
                 if(CollectedPhotons>=(maxPhoton*0.97)){
 
                     std::cout<<"Simulating Photons in GPU [Scintillation]" <<std::endl;
@@ -376,7 +379,7 @@ G4VParticleChange* G4ScintillationOpticks::PostStepDoIt(const G4Track& aTrack,
                     cudaDeviceSynchronize();
 
                     if(SEvt::GetNumHit(0)>0){
-                        handler->CollectHits();
+                        OHitHandler.CollectHits();
                     }
                     g4xc->reset(eventID);
                 }

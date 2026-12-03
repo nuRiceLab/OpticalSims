@@ -19,14 +19,6 @@
 class OpticksHitHandler {
     public:
 
-        static OpticksHitHandler* getInstance(){
-            G4AutoLock lock(&mtx);
-            if(instance== nullptr){
-                instance = new OpticksHitHandler();
-            }
-            return instance;
-        };
-
         struct OpticksHit{
             G4int hit_id;
             G4int sensor_id;
@@ -37,6 +29,8 @@ class OpticksHitHandler {
             G4double wavelength;
             G4double boundary;
         };
+        OpticksHitHandler();
+        ~OpticksHitHandler();
 
         void CollectHits();
         void AddHits();
@@ -50,16 +44,13 @@ class OpticksHitHandler {
         void Simulate(int eventID);
         void setVerbose(G4bool verbose){fVerbose=verbose;};
     private:
-        OpticksHitHandler(){};
-        static OpticksHitHandler * instance;
-        static G4Mutex mtx;
         std::vector<sphoton> sphotons,sphits;
         std::vector<OpticksHit> hits;
         G4bool fVerbose;
 
 
 };
-
+extern thread_local OpticksHitHandler OHitHandler;
 
 
 #endif //GDMLOPTICKS_OPTICKSHITHANDLER_HH

@@ -76,7 +76,7 @@
 #include "Randomize.hh"
 #include "G4PhysicsModelCatalog.hh"
 #include "include/config.h"
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 #include "G4CXOpticks.hh"
 #include "SEvt.hh"
 #include "U4.hh"
@@ -312,14 +312,14 @@ G4VParticleChange* G4CerenkovOpticks::PostStepDoIt(const G4Track& aTrack,
 
 
 
-  #ifdef With_Opticks
+  #if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
     if((SEventConfig::IntegrationMode()==1) || (SEventConfig::IntegrationMode()==3 && (fNumPhotons>0)) ){
       U4::CollectGenstep_G4Cerenkov_modified(&aTrack, &aStep, fNumPhotons,BetaInverse,Pmin,Pmax,maxCos,maxSin2,MeanNumberOfPhotons1,MeanNumberOfPhotons2);
             int CollectedPhotons=SEvt::GetNumPhotonCollected(0);
             int maxPhoton=SEventConfig::MaxPhoton();
             auto run= G4RunManager::GetRunManager();
             G4int eventID=run->GetCurrentEvent()->GetEventID();
-            OpticksHitHandler *handler=OpticksHitHandler::getInstance();
+
             if(CollectedPhotons>=(maxPhoton*0.97)){
                 std::cout<<"Simulating Photons in GPU [Cerenkov]." <<std::endl;
                 G4CXOpticks * g4xc=G4CXOpticks::Get();
@@ -327,7 +327,7 @@ G4VParticleChange* G4CerenkovOpticks::PostStepDoIt(const G4Track& aTrack,
                 cudaDeviceSynchronize();
 
                 if(SEvt::GetNumHit(0)>0){
-                    handler->CollectHits();
+                    OHitHandler.CollectHits();
                 }
                 g4xc->reset(eventID);
             }

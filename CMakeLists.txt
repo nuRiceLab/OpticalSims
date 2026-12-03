@@ -15,12 +15,21 @@ else()
   find_package(Geant4 REQUIRED gdml)
 endif()
 
-option (With_Opticks OFF)
-option (With_Simphony OFF)
+option (With_Opticks "Enable upstream Opticks" OFF)
+option (With_RiceOpticks "Enable RiceOpticks" OFF)
+option (With_Simphony "Enable Simphony" OFF)
 option (With_DEBUG OFF)
-
-if(With_Opticks)
-  message(STATUS "WITH_OPTICKS is set ON")
+if((With_Opticks AND With_Simphony) OR
+(With_Opticks AND With_RiceOpticks) OR
+(With_Simphony AND With_RiceOpticks))
+  message(FATAL_ERROR "Enable at most one backend (Opticks, RiceOpticks, or Simphony)")
+endif()
+if(With_Opticks OR With_RiceOpticks)
+  if(With_Opticks)
+    message(STATUS "WITH_OPTICKS is set ON")
+  else()
+    message(STATUS "With_RiceOpticks is set ON")
+  endif ()
   list(APPEND CMAKE_MODULE_PATH "$ENV{OPTICKS_PREFIX}/cmake/Modules")
   set(OPTICKS_PREFIX "$ENV{OPTICKS_PREFIX}")
   ### we need to Make sure this OPTICKS_PREFIX matches with the one on OpticksBuildOptions
@@ -54,7 +63,7 @@ include_directories(${PROJECT_SOURCE_DIR}/include
 file(GLOB sources ${PROJECT_SOURCE_DIR}/src/*.cc)
 file(GLOB headers ${PROJECT_SOURCE_DIR}/include/*.hh)
 
-if (With_Opticks)
+if (With_Opticks OR With_Simphony OR With_RiceOpticks)
   file(GLOB OpRHDRS ${CMAKE_SOURCE_DIR}/include/${DIR}/Opticks/*.h)
   file(GLOB OpSRCS ${CMAKE_SOURCE_DIR}/src/${DIR}/Opticks/*.cc)
 endif()
@@ -68,13 +77,11 @@ target_link_libraries(gdml_det ${Geant4_LIBRARIES} )
 
 
 # Link Opticks Libraries
-if (With_Opticks)
-  option (With_Simphony OFF)
+if (With_Opticks OR With_RiceOpticks)
   target_link_libraries(gdml_det Opticks::G4CX Opticks::U4)
   target_sources(gdml_det PRIVATE ${SRCS} ${OpSRCS})
 endif ()
 if (With_Simphony)
-  option (With_Opticks OFF)
   target_link_libraries(gdml_det  simphony::simphony_argparse
           simphony::G4CX
           simphony::SysRap

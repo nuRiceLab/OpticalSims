@@ -1,4 +1,5 @@
 // Macros
 #cmakedefine With_Opticks
+#cmakedefine With_RiceOpticks
 #cmakedefine With_Simphony
 #cmakedefine With_DEBUG

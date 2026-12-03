@@ -21,7 +21,7 @@ echo "VDT: $VDT_PREFIX"
 
 rm -rf build && mkdir build && cd build
 cmake \
-  -DWith_Opticks=true \
+  -DWith_RiceOpticks=true \
   -DWITH_GEANT4_VIS=false \
   -DGeant4_DIR="$Geant4_DIR" \
   -DROOT_DIR="$ROOT_DIR" \
