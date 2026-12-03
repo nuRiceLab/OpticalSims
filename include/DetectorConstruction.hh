@@ -32,7 +32,7 @@
 
 #ifndef _DETECTORCONSTRUCTION_H_
 #define _DETECTORCONSTRUCTION_H_
-
+#include "G4GenericMessenger.hh"
 #include "G4VUserDetectorConstruction.hh"
 
 class G4GDMLParser;
@@ -56,6 +56,9 @@ class DetectorConstruction : public G4VUserDetectorConstruction
   private:
     const G4GDMLParser * fParser;
     G4VPhysicalVolume* fDetector;
+
+    G4GenericMessenger * fmsg ;
+    G4bool fVerbose;
 
 
 };

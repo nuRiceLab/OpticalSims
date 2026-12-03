@@ -9,7 +9,6 @@
 #include "globals.hh"
 class G4Event;
 
-using namespace std;
 class EventAction : public G4UserEventAction
 {
 public:
@@ -18,7 +17,7 @@ public:
     void BeginOfEventAction(const G4Event*) override;
     void EndOfEventAction(const G4Event*) override;
 private:
-    chrono::time_point<chrono::high_resolution_clock> startTime;
+    std::chrono::time_point<std::chrono::high_resolution_clock> startTime;
 };
 
 

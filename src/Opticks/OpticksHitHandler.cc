@@ -5,17 +5,27 @@
 #include "Opticks/OpticksHitHandler.hh"
 #include "SEvt.hh"
 #include "G4CXOpticks.hh"
-#include "OpticksPhoton.hh"
-#include "OpticksGenstep.h"
+//#include "OpticksPhoton.hh"
+//#include "OpticksGenstep.h"
 #include "QSim.hh"
 #include "G4RunManager.hh"
 #include "G4AnalysisManager.hh"
 #include "NP.hh"
+#include "include/config.h"
 // Opticks Hit Collection
 // Handles getting hits from opticks to a file
 // Need to implement the backtracer for LArSoft in this class
-OpticksHitHandler * OpticksHitHandler::instance = nullptr;
-G4Mutex OpticksHitHandler::mtx;
+
+thread_local OpticksHitHandler OHitHandler;
+OpticksHitHandler::OpticksHitHandler()
+{
+
+}
+
+OpticksHitHandler::~OpticksHitHandler()
+{
+
+}
 
 void OpticksHitHandler::CollectHits() {
     //Collecting Opticks Photons
@@ -115,11 +125,20 @@ void OpticksHitHandler::PrepPrimPhotons(const std::vector<sphoton>& sphotons)
 
 
 		if (fVerbose) std::cout << " [OpticksHitHandler::PrepPrimPhotons] Setting Photons ...." << std::endl;
-		size_t num_floats = sphotons.size()*17;
+		#if defined(With_Simphony) || defined(With_Opticks)
+	    const size_t num_floats = sphotons.size()*16;
+	    #elif defined(With_RiceOpticks)
+	    const size_t num_floats = sphotons.size()*17;
+        #endif
 
 	    float *data = reinterpret_cast<float*>(const_cast<sphoton*>(sphotons.data()));
 	    NP * photons = NP::MakeFromValues<float>(data, num_floats);
-       	photons->reshape({ static_cast<int64_t>(sphotons.size()), 17});
+	    const auto n = static_cast<int64_t>(sphotons.size());
+		#if defined(With_Simphony) || defined(With_Opticks)
+		photons->reshape({n, 4, 4});
+		#elif defined(With_RiceOpticks)
+		photons->reshape({n, 17});
+		#endif
        	SEvt::SetInputPhoton(photons);
 		if (fVerbose) std::cout << " [OpticksHitHandler::PrepPrimPhotons] Photons set successfully: " << sphotons.size() << " photons" << std::endl;
 

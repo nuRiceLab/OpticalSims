@@ -52,7 +52,7 @@
 #include "G4Threading.hh"
 #include "G4MTRunManager.hh"
 #include "../include/AnalysisManagerHelper.hh"
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 #include "srng.h"
 #include "storch.h"
 #endif
@@ -79,10 +79,10 @@ PrimaryGeneratorAction::PrimaryGeneratorAction()
   simPhotonCPU = true;
 
   anaHelper->Reset();
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
   if((SEventConfig::IntegrationMode()==1)) simPhotonCPU=false;
-	OpticksHitHandler *OpticksHandler = OpticksHitHandler::getInstance();
-	OpticksHandler->setVerbose(fVerbose);
+
+	OHitHandler.setVerbose(fVerbose);
 
 #endif
 
@@ -118,7 +118,7 @@ G4double PrimaryGeneratorAction::EnergyToWavelength(G4double energy)
 void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
 {
 
-	#ifdef With_Opticks
+	#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 	    int tid = G4Threading::G4GetThreadId();
 		if(sphotons.size()>0){
 			sphotons.clear();
@@ -129,19 +129,34 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
 
   if (finitParticleType=="GPS"){
 	auto analysisManager =  G4AnalysisManager::Instance();
-    fParticleGun->GeneratePrimaryVertex(anEvent);
-    analysisManager->FillNtupleSColumn(0,0,fParticleGun->GetParticleDefinition()->GetParticleName());
-    analysisManager->FillNtupleIColumn(0,1,fParticleGun->GetParticleDefinition()->GetParticleDefinitionID());
-    analysisManager->FillNtupleDColumn(0,2,fParticleGun->GetParticleEnergy());
-    analysisManager->FillNtupleDColumn(0,3,fParticleGun->GetParticlePosition().x());
-    analysisManager->FillNtupleDColumn(0,4,fParticleGun->GetParticlePosition().y());
-    analysisManager->FillNtupleDColumn(0,5,fParticleGun->GetParticlePosition().z());
-    analysisManager->FillNtupleDColumn(0,6,fParticleGun->GetParticleTime());
-    analysisManager->FillNtupleDColumn(0,7,fParticleGun->GetParticleMomentumDirection().x());
-    analysisManager->FillNtupleDColumn(0,8,fParticleGun->GetParticleMomentumDirection().y());
-    analysisManager->FillNtupleDColumn(0,9,fParticleGun->GetParticleMomentumDirection().z());
-    analysisManager->FillNtupleIColumn(0,10,anEvent->GetEventID());
-    analysisManager->AddNtupleRow(0);
+  	// Record the primaries exactly as they were put into the event
+  	// One row per primary particle. Units: mm, ns, MeV.
+  	for (G4int iv = 0; iv < anEvent->GetNumberOfPrimaryVertex(); ++iv)
+  	{
+  		G4PrimaryVertex* vtx = anEvent->GetPrimaryVertex(iv);
+  		for (G4int ip = 0; ip < vtx->GetNumberOfParticle(); ++ip)
+  		{
+  			G4PrimaryParticle* prim = vtx->GetPrimary(ip);
+  			const G4ParticleDefinition* def = prim->GetG4code();
+  			const G4ThreeVector dir = prim->GetMomentumDirection();
+  			const G4ThreeVector mom = prim->GetMomentum();
+  			analysisManager->FillNtupleSColumn(0,0, def ? def->GetParticleName() : G4String("unknown"));
+  			analysisManager->FillNtupleIColumn(0,1, prim->GetPDGcode());
+  			analysisManager->FillNtupleDColumn(0,2, prim->GetKineticEnergy());
+  			analysisManager->FillNtupleDColumn(0,3, vtx->GetX0());
+  			analysisManager->FillNtupleDColumn(0,4, vtx->GetY0());
+  			analysisManager->FillNtupleDColumn(0,5, vtx->GetZ0());
+  			analysisManager->FillNtupleDColumn(0,6, vtx->GetT0());
+  			analysisManager->FillNtupleDColumn(0,7, dir.x());
+  			analysisManager->FillNtupleDColumn(0,8, dir.y());
+  			analysisManager->FillNtupleDColumn(0,9, dir.z());
+  			analysisManager->FillNtupleIColumn(0,10, anEvent->GetEventID());
+  			analysisManager->FillNtupleDColumn(0,11, mom.x());
+  			analysisManager->FillNtupleDColumn(0,12, mom.y());
+  			analysisManager->FillNtupleDColumn(0,13, mom.z());
+  			analysisManager->AddNtupleRow(0);
+  		}
+  	}
 
 
     if((fParticleGun->GetParticleDefinition()->GetParticleName()!="opticalphoton")) return;
@@ -157,7 +172,7 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
           particle->SetMomentumDirection( fParticleGun->GetParticleMomentumDirection());
           particle->SetPolarization( fParticleGun->GetParticlePolarization());
           vertex->SetPrimary(particle);
-          #ifdef With_Opticks
+          #if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 
           if( (SEventConfig::IntegrationMode()==1) || (SEventConfig::IntegrationMode()==3))
           {
@@ -223,7 +238,7 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
             anEvent->AddPrimaryVertex( vertex );
         }
 
-        #ifdef With_Opticks
+        #if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
           if(SEventConfig::IntegrationMode()==1 || SEventConfig::IntegrationMode()==3)
           {
 			  //std::cout << "[PrimaryGeneratorAction::GeneratePrimaries] Simulating Photons in GPU for Event ID "<<*fevtID << std::endl;
@@ -251,12 +266,11 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
   }
 
 
-  #ifdef With_Opticks
+  #if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 
 	  if(sphotons.size()>0 && tid==0){
 		 if (fVerbose) std::cout << "[PrimaryGeneratorAction::GeneratePrimaries]: Amount of Photons to simulate " << sphotons.size() << std::endl;
-		 OpticksHitHandler *OpticksHandler = OpticksHitHandler::getInstance();
-	  	 OpticksHandler->setPrimPhotons(std::move(sphotons));
+	  	 OHitHandler.setPrimPhotons(std::move(sphotons));
 	 } else
 	 {
 		if (fGPUPhotonType=="Sphoton") std::cout << "[PrimaryGeneratorAction::GenSphotonsPrimary]: No photons to simulate ... "<< std::endl;
@@ -265,7 +279,7 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
 	 //anaHelper->SetStartTime(std::chrono::high_resolution_clock::now());
 }
 
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 void PrimaryGeneratorAction::GenStorchPrimaries(unsigned long long N)
 {
 	int tid = G4Threading::G4GetThreadId();
@@ -278,8 +292,12 @@ void PrimaryGeneratorAction::GenStorchPrimaries(unsigned long long N)
 	gs.pos       = make_float3(fPosition.x(), fPosition.y(), fPosition.z());
 	gs.time      = 0.f;
 
-	// isotropic directions
+	// isotropic directions, note this type may not be available in Simphony
+#if defined(With_RiceOpticks)
 	gs.type      = T_MARSAGLIA_GAUSS;
+#elif defined(With_Simphony) || defined(With_Opticks)
+	gs.type      = T_SPHERE_MARSAGLIA;
+#endif
 	gs.radius    = 0.f;
 
 	// Gaussian energy
@@ -352,7 +370,7 @@ void PrimaryGeneratorAction::SinglePhotonGenerator(G4PrimaryVertex *vertex, Prim
             particle->SetPolarization(G4ThreeVector(pht.px,pht.py,pht.pz));
             vertex->SetPrimary(particle);
         }
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 		if (fGPUPhotonType=="Sphoton") GenSphotonsPrimary(pht);
 #endif
 
@@ -376,7 +394,7 @@ void PrimaryGeneratorAction::GeneratePrimaryLinearly(G4Event * anEvent)
 
 	//std::cout << "Simulating " << N << " photons for Event ID " << evtID << std::endl;
 
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 
 	if (fGPUPhotonType=="Storch") GenStorchPrimaries(N);
 	else sphotons.reserve(N);

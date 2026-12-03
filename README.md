@@ -41,7 +41,7 @@ cd OpticalSims
 ```
 ### 2. Compile
 ```bash
-mkdir build && cd build && cmake -DWith_Opticks=true -DWITH_GEANT4_VIS=true ..
+mkdir build && cd build && cmake -DWith_RiceOpticks=true -DWITH_GEANT4_VIS=true ..
 make -j2
 ```
 ### 3. Run in Interactive Mode

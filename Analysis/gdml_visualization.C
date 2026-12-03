@@ -1,116 +1,141 @@
+// visualize_gdml.C
+//
+// Usage (from the shell):
+//   root -l 'visualize_gdml.C("NoTPC.gdml")'
+//   root -l 'visualize_gdml.C("NoTPC.gdml", 80, true)'   // 80% transparency + overlap check
+//   root -l 'visualize_gdml.C("full.gdml", 70, false, false)'   // keep TPCs/wires visible
+//
+// What it does:
+//   1. imports the GDML
+//   2. counts the Arapuca frames and acceptance windows actually placed
+//   3. optionally runs the overlap check and prints the result
+//   4. hides the big containers (steel shell, gas argon, field cage, LAr volumes)
+//   5. makes everything else transparent, but paints the optical volumes
+//      opaque red (frames) and green (windows) so they cannot disappear
+//   6. draws with OpenGL on a white background
+
 #include <iostream>
 #include "TGeoManager.h"
-#include "TSystem.h"
-#include "TCollection.h"
 #include "TGeoVolume.h"
+#include "TGeoNode.h"
+#include "TGeoMaterial.h"
+#include "TCollection.h"
+#include "TObjArray.h"
+#include "TString.h"
+#include "TSystem.h"
+#include "TVirtualPad.h"
+#include "TVirtualViewer3D.h"
+#include "TGLViewer.h"
 
-// --- Function to set transparency on all volumes ---
-// Function to set transparency on all volumes
-void SetAllTransparency(Int_t transp) {
-    if (!gGeoManager) return;
-    TCollection* volumes = gGeoManager->GetListOfVolumes();
-    TIter next(volumes);
-    TGeoVolume* vol;
-    while ((vol = (TGeoVolume*)next())) {
-        if (vol->IsVisible()) { // Only apply transparency if already visible
-            vol->SetTransparency(transp);
-            // Ensure lines are visible for contrast
-            vol->SetLineColor(kBlack);
+// Count nodes whose volume name starts with a given prefix (recursive)
+static void CountNodes(TGeoNode *node, const TString &p1, const TString &p2,
+                       Long64_t &n1, Long64_t &n2)
+{
+    TString name = node->GetVolume()->GetName();
+    if (name.BeginsWith(p1)) ++n1;
+    if (name.BeginsWith(p2)) ++n2;
+    for (Int_t i = 0; i < node->GetNdaughters(); ++i)
+        CountNodes(node->GetDaughter(i), p1, p2, n1, n2);
+}
+
+static Bool_t IsOptical(const TString &n)
+{
+    return n.BeginsWith("volArapuca_") || n.BeginsWith("volOpDetSensitive_");
+}
+
+// TPC volumes, wire planes, individual wires and the (unused here) active volume.
+// Names come from gen_TPC in the generator script: volTPC<Inner0|Inner1|Outer>,
+// volTPCPlaneU/V/Y..., volTPCActive..., and the wire tubes "...WireU<i>" etc.
+static Bool_t IsTPCOrWire(const TString &n)
+{
+    return n.BeginsWith("volTPC") || n.Contains("Wire");
+}
+
+// Containers to hide so the inside of the detector is visible
+static Bool_t IsContainer(TGeoVolume *v)
+{
+    TString n = v->GetName();
+    if (n == "volSteelShell" || n == "volGaseousArgon" || n == "volFieldCage")
+        return kTRUE;
+    if (v->GetMaterial()) {
+        TString m = v->GetMaterial()->GetName();
+        if (m.Contains("LAr") || m.Contains("Argon")) return kTRUE;
+    }
+    return kFALSE;
+}
+
+void visualize_gdml(const char *filename,
+                    Int_t transparency = 70,
+                    Bool_t checkOverlaps = kFALSE,
+                    Bool_t hideWires = kTRUE)
+{
+    gSystem->Load("libGeom");
+    gSystem->Load("libGdml");
+
+    // 1. Import
+    if (TGeoManager::Import(filename) == nullptr) {
+        std::cerr << "Error: failed to import GDML file: " << filename << std::endl;
+        return;
+    }
+    std::cout << "--- Loaded GDML: " << filename << std::endl;
+
+    TGeoVolume *topVol = gGeoManager->GetTopVolume();
+    if (!topVol) {
+        std::cerr << "Error: top volume not found." << std::endl;
+        return;
+    }
+
+    // 2. Count the optical detectors that are really placed
+    Long64_t nFrames = 0, nWindows = 0;
+    CountNodes(gGeoManager->GetTopNode(), "volArapuca_", "volOpDetSensitive_",
+               nFrames, nWindows);
+    std::cout << "--- Placed Arapuca frames : " << nFrames
+              << "  (expect 1500 for the full geometry)" << std::endl;
+    std::cout << "--- Placed OpDet windows  : " << nWindows
+              << "  (expect 6000 for the full geometry)" << std::endl;
+
+    // 3. Optional overlap check (can take a while for this geometry)
+    if (checkOverlaps) {
+        std::cout << "--- Running overlap check (1e-4 cm)..." << std::endl;
+        gGeoManager->CheckOverlaps(1e-4);
+        gGeoManager->PrintOverlaps();
+    }
+
+    // 4. Visibility depth: the optical volumes are placed a few levels down.
+    //    Also raise ROOT's limit on drawn nodes (default 10000). When wires are
+    //    placed, the node count explodes and the painter silently drops the
+    //    smaller volumes, which can include the Arapuca plates.
+    gGeoManager->SetVisLevel(6);
+    gGeoManager->SetMaxVisNodes(1000000);
+
+    // 5. Style every volume
+    TIter next(gGeoManager->GetListOfVolumes());
+    TGeoVolume *v;
+    while ((v = (TGeoVolume *)next())) {
+        TString n = v->GetName();
+
+        if (IsOptical(n)) {
+            Bool_t isFrame = n.BeginsWith("volArapuca_");
+            Int_t col = isFrame ? kRed : (kGreen + 1);
+            v->SetVisibility(kTRUE);
+            v->SetLineColor(col);
+            v->SetFillColor(col);
+            v->SetTransparency(0);          // fully opaque
+        } else if (IsContainer(v) || (hideWires && IsTPCOrWire(n))) {
+            v->SetVisibility(kFALSE);       // hide big containers, TPCs and wires
+        } else {
+            v->SetTransparency(transparency);
+            v->SetLineColor(kGray + 2);     // not black: black vanishes on a dark background
         }
     }
-    std::cout << "--- Applied transparency (" << transp << "%) to all visible volumes." << std::endl;
-}
 
-// --- Main execution function for the macro ---
-void visualize_gdml(const char* filename, Int_t transparency = 70) {
+    // The world itself is not drawn
+    topVol->SetVisibility(kFALSE);
 
-    // 1. Load necessary libraries (Gdml and Geometry packages)
-    gSystem->Load("libGeom");
-    gSystem->Load("libGdml");
-
-    // 2. Import the GDML file
-    if (TGeoManager::Import(filename) == nullptr) {
-        std::cerr << "Error: Failed to import GDML file: " << filename << std::endl;
-        return;
-    }
-    std::cout << "--- Successfully loaded GDML: " << filename << std::endl;
-
-    // 3. Set visualization level for detail
-    gGeoManager->SetVisLevel(5); // Adjust for complexity
-
-    // Assuming your geometry is loaded and gGeoManager exists
-    TGeoVolume *topVol = gGeoManager->GetTopVolume();
-
-    if (!topVol) {
-        std::cerr << "Error: Top volume not found." << std::endl;
-        return;
-    }
-
-    // Get the list of positioned daughter nodes
-    TObjArray *daughters = topVol->GetNodes();
-    Int_t numDaughters = daughters->GetEntries();
-
-    std::cout << "Top volume '" << topVol->GetName() << "' has "
-              << numDaughters << " daughter nodes." << std::endl;
-    // 4. Set transparency for all volumes
-    SetAllTransparency(transparency);
-
-    Int_t numToHide = 1000;
-    for (Int_t i = 0; i < numDaughters && i < numToHide; ++i) {
-
-        // Get the TGeoNode object
-        TGeoNode *node = (TGeoNode*)daughters->At(i);
-
-        // Get the TGeoVolume associated with this node
-        TGeoVolume *volToHide = node->GetVolume();
-
-        // Set the volume visibility to false
-        volToHide->SetVisibility(kFALSE); // kFALSE is equivalent to 0/false
-
-        std::cout << "Hiding volume: " << volToHide->GetName() << std::endl;
-    }
-
-
-    // 5. Draw the top volume using the OpenGL viewer
-    if (topVol) {
-        topVol->Draw("ogl");
-    } else {
-        std::cerr << "Error: Top volume not found after import." << std::endl;
-    }
-}
-
-// Main execution function
-void visualize_internal(const char* gdml_filename, Int_t transparency = 70) {
-
-    // 1. Load libraries and GDML file
-    gSystem->Load("libGeom");
-    gSystem->Load("libGdml");
-    if (TGeoManager::Import(gdml_filename) == nullptr) {
-        std::cerr << "Error: Failed to import GDML file: " << gdml_filename << std::endl;
-        return;
-    }
-    std::cout << "--- Successfully loaded GDML: " << gdml_filename << std::endl;
-
-    TGeoVolume *topVol = gGeoManager->GetTopVolume();
-    if (!topVol) return;
-
-    // 2. Identify and HIDE the main outer container (the first daughter of the World)
-    TObjArray *daughters = topVol->GetNodes();
-    if (daughters->GetEntries() > 0) {
-        TGeoNode *main_node = (TGeoNode*)daughters->At(0);
-        TGeoVolume *main_vol = main_node->GetVolume();
-
-        // **HIDE the largest volume (often the detector envelope)**
-        main_vol->SetVisibility(kFALSE);
-
-        std::cout << "HIDDEN the main external volume: " << main_vol->GetName()
-                  << " (Try again if this is not the right volume)." << std::endl;
-    }
-
-    // 3. Set remaining volumes to transparent (including the World volume)
-    topVol->SetTransparency(transparency); // Make the World transparent
-    SetAllTransparency(transparency);      // Make all internal parts transparent
-
-    // 4. Draw the geometry
+    // 6. Draw
     topVol->Draw("ogl");
+
+    TVirtualViewer3D *v3d = gPad ? gPad->GetViewer3D() : nullptr;
+    TGLViewer *gl = dynamic_cast<TGLViewer *>(v3d);
+    if (gl) gl->SetClearColor(kWhite);
 }

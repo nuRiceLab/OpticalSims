@@ -55,7 +55,7 @@
 // Opticks related header files
 #include "G4OpticalPhysicsOpticks.hh"
 
-#ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
 #if defined(G4UI_USE_QT) || defined(G4VIS_USE_QT)
 #include <QString>
 #include <QtGlobal>
@@ -69,7 +69,7 @@
 int main(int argc,char **argv)
 {
     // Opticks Initialization
-  #ifdef With_Opticks
+#if defined(With_Opticks) || defined(With_Simphony) || defined(With_RiceOpticks)
       int device;
       OPTICKS_LOG(argc,argv); // This is needed for opticks
       cudaDeviceSynchronize();

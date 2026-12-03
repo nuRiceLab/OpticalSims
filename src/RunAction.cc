@@ -31,20 +31,23 @@ void RunAction::BeginOfRunAction(const G4Run* run) {
 
     // Open an output file
 
-    cout << "Generating " << fFileName << G4endl;
+    G4cout << "Generating " << fFileName << G4endl;
     // Main Particle
     analysisManager->CreateNtuple("generator","Particle Generator Info");
     analysisManager->CreateNtupleSColumn("name");
     analysisManager->CreateNtupleIColumn("pdg");
     analysisManager->CreateNtupleDColumn("energy");
-    analysisManager->CreateNtupleDColumn("ix");
+    analysisManager->CreateNtupleDColumn("ix"); // vertex of the primary particle (x,y,z,t)
     analysisManager->CreateNtupleDColumn("iy");
     analysisManager->CreateNtupleDColumn("iz");
     analysisManager->CreateNtupleDColumn("it");
-    analysisManager->CreateNtupleDColumn("mx");
+    analysisManager->CreateNtupleDColumn("mx"); // direction of momentum
     analysisManager->CreateNtupleDColumn("my");
     analysisManager->CreateNtupleDColumn("mz");
     analysisManager->CreateNtupleIColumn("evtID");
+    analysisManager->CreateNtupleDColumn("px");   // momentum [MeV]
+    analysisManager->CreateNtupleDColumn("py");
+    analysisManager->CreateNtupleDColumn("pz");
     analysisManager->FinishNtuple();
 
     //Opticks Hits
@@ -106,7 +109,7 @@ void RunAction::BeginOfRunAction(const G4Run* run) {
 #endif
 
     analysisManager->OpenFile();
-    startTime = chrono::high_resolution_clock::now();
+    startTime = std::chrono::high_resolution_clock::now();
     RunTime =0;
     G4cout << "### Run started ###" << G4endl;
 
@@ -114,14 +117,14 @@ void RunAction::BeginOfRunAction(const G4Run* run) {
 
 
 void RunAction::EndOfRunAction(const G4Run* run) {
-    auto duration = chrono::high_resolution_clock::now() - startTime;
-    RunTime = chrono::duration_cast<chrono::duration<double>>(duration).count();
+    auto duration = std::chrono::high_resolution_clock::now() - startTime;
+    RunTime = std::chrono::duration_cast<std::chrono::duration<double>>(duration).count();
     if (G4Threading::IsMasterThread()) std::cout << "Run time: " << RunTime << " seconds" << G4endl;
 
     // Write and Close File
     auto analysisManager = G4AnalysisManager::Instance();
     if (analysisManager){
-        if (G4Threading::IsMasterThread()) cout << "Saving Events to " << analysisManager->GetFileName() <<" root file .." << G4endl;
+        if (G4Threading::IsMasterThread()) G4cout << "Saving Events to " << analysisManager->GetFileName() <<" root file .." << G4endl;
         analysisManager->Write();
         analysisManager->CloseFile();
     }
